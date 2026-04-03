@@ -1,0 +1,36 @@
+{
+    "name": "@aragon/tg-onboarding-bot",
+    "version": "0.1.0",
+    "private": true,
+    "type": "module",
+    "scripts": {
+        "dev": "tsx watch src/index.ts",
+        "start": "tsx src/index.ts",
+        "type-check": "tsc --noEmit",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "db:generate": "drizzle-kit generate",
+        "db:migrate": "drizzle-kit migrate",
+        "db:push": "drizzle-kit push"
+    },
+    "dependencies": {
+        "@grammyjs/conversations": "^2.0.4",
+        "@grammyjs/storage-redis": "^2.4.2",
+        "@walletconnect/sign-client": "^2.23.7",
+        "@walletconnect/types": "^2.23.7",
+        "drizzle-orm": "^0.44.2",
+        "grammy": "^1.36.3",
+        "ioredis": "^5.6.1",
+        "pino": "^9.7.0",
+        "postgres": "^3.4.7",
+        "qrcode": "^1.5.4",
+        "viem": "^2.46.3"
+    },
+    "devDependencies": {
+        "@types/qrcode": "^1.5.5",
+        "drizzle-kit": "^0.31.4",
+        "tsx": "^4.20.7",
+        "typescript": "^5.9.3",
+        "vitest": "^3.2.1"
+    }
+}
