@@ -3,7 +3,7 @@
 // The bot acts as a dApp, requesting transaction signatures from users' wallets.
 // ============================================================================
 
-import SignClient from '@walletconnect/sign-client';
+import { SignClient } from '@walletconnect/sign-client';
 import type {
     Hex,
     ITransactionRequest,
@@ -11,9 +11,10 @@ import type {
 } from '../ports/index.js';
 
 export class WcSignClientManager implements IWalletConnectManager {
-    private client: SignClient | null = null;
+    private client: Awaited<ReturnType<typeof SignClient.init>> | null = null;
     private projectId: string;
     private sessionExpiredCallbacks: Array<(topic: string) => void> = [];
+    private pendingApprovals = new Map<string, () => Promise<{ topic: string; namespaces: Record<string, { accounts: string[] }> }>>();
 
     constructor(projectId: string) {
         this.projectId = projectId;
@@ -30,20 +31,20 @@ export class WcSignClientManager implements IWalletConnectManager {
             },
         });
 
-        this.client.on('session_delete', ({ topic }) => {
+        this.client.on('session_delete', ({ topic }: { topic: string }) => {
             for (const cb of this.sessionExpiredCallbacks) {
                 cb(topic);
             }
         });
 
-        this.client.on('session_expire', ({ topic }) => {
+        this.client.on('session_expire', ({ topic }: { topic: string }) => {
             for (const cb of this.sessionExpiredCallbacks) {
                 cb(topic);
             }
         });
     }
 
-    private getClient(): SignClient {
+    private getClient(): Awaited<ReturnType<typeof SignClient.init>> {
         if (!this.client) {
             throw new Error(
                 'WalletConnect client not initialized. Call init() first.',
@@ -52,9 +53,9 @@ export class WcSignClientManager implements IWalletConnectManager {
         return this.client;
     }
 
-    async createPairing(
+    async createPairingUri(
         chains: number[],
-    ): Promise<{ uri: string; topic: string }> {
+    ): Promise<{ uri: string; pairingTopic: string }> {
         const client = this.getClient();
 
         const { uri, approval } = await client.connect({
@@ -71,8 +72,30 @@ export class WcSignClientManager implements IWalletConnectManager {
             throw new Error('Failed to generate WalletConnect URI');
         }
 
+        // WC URI format: wc:<pairing-topic>@2?...
+        const pairingTopic = uri.split('@')[0].replace('wc:', '');
+        this.pendingApprovals.set(pairingTopic, approval as () => Promise<{ topic: string; namespaces: Record<string, { accounts: string[] }> }>);
+        return { uri, pairingTopic };
+    }
+
+    async awaitSession(
+        pairingTopic: string,
+    ): Promise<{ topic: string; address: Hex }> {
+        const approval = this.pendingApprovals.get(pairingTopic);
+        if (!approval) {
+            throw new Error(`No pending approval for pairing topic: ${pairingTopic}`);
+        }
+
         const session = await approval();
-        return { uri, topic: session.topic };
+        this.pendingApprovals.delete(pairingTopic);
+
+        const account = session.namespaces['eip155']?.accounts[0];
+        if (!account) {
+            throw new Error('No EIP-155 account in approved session');
+        }
+
+        const address = account.split(':')[2] as Hex;
+        return { topic: session.topic, address };
     }
 
     async requestTransaction(

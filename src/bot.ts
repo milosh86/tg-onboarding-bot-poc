@@ -15,7 +15,7 @@ import {
     unregisterCommand,
 } from './commands';
 import { connectWalletConversation } from './conversations';
-import type { BotContext, IServices, ISessionData } from './types.js';
+import type { BotContext, ConversationContext, IServices, ISessionData } from './types.js';
 import { containsSeedPhrase } from './utils';
 
 const logger = pino({ name: 'aragon-bot' });
@@ -57,8 +57,19 @@ export const createBot = (
     // --- Conversations middleware ---
     bot.use(conversations());
 
-    bot.use(createConversation(connectWalletConversation, 'connectWallet'));
-    bot.use(createConversation(onboardConversation, 'onboard'));
+    const injectServices = (ctx: ConversationContext, next: () => Promise<void>) => {
+        ctx.services = services;
+        return next();
+    };
+
+    bot.use(createConversation(connectWalletConversation, {
+        id: 'connectWallet',
+        plugins: [injectServices],
+    }));
+    bot.use(createConversation(onboardConversation, {
+        id: 'onboard',
+        plugins: [injectServices],
+    }));
 
     // --- Command handlers ---
     bot.command('start', startCommand);

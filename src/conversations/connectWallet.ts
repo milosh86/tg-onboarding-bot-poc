@@ -3,7 +3,7 @@
 // Handles WalletConnect pairing, QR code generation, and session establishment.
 // ============================================================================
 
-import { InlineKeyboard, InputFile } from 'grammy';
+import { InputFile } from 'grammy';
 import QRCode from 'qrcode';
 import { Network, networkToChainId } from '../contracts';
 import type { Hex } from '../ports';
@@ -62,16 +62,16 @@ export const connectWalletConversation = async (
 
     await ctx.reply('Connecting your wallet via WalletConnect...');
 
-    // Create WC pairing
+    // Step 1: create pairing and get the URI immediately
     let uri: string;
-    let topic: string;
+    let pairingTopic: string;
 
     try {
         const result = await conversation.external(() =>
-            walletConnect.createPairing(supportedChainIds),
+            walletConnect.createPairingUri(supportedChainIds),
         );
         uri = result.uri;
-        topic = result.topic;
+        pairingTopic = result.pairingTopic;
     } catch {
         await ctx.reply(
             'Failed to create wallet connection. Please try again later.',
@@ -79,24 +79,27 @@ export const connectWalletConversation = async (
         return;
     }
 
-    // Send QR code for desktop users
+    // Step 2: show QR code before waiting for approval
     const qrBuffer = await conversation.external(() =>
         QRCode.toBuffer(uri, { width: 300, margin: 2 }),
     );
     await ctx.replyWithPhoto(new InputFile(qrBuffer, 'qrcode.png'), {
-        caption:
-            'Scan this QR code with your mobile wallet, or tap the button below.',
-        reply_markup: new InlineKeyboard().url('Open in Wallet', `wc:${uri}`),
+        caption: 'Scan this QR code with your mobile wallet app (MetaMask, Rainbow, etc.).',
     });
 
-    // Get connected address from the session
-    const address = await conversation.external(() =>
-        walletConnect.getSessionAddress(topic),
-    );
+    // Step 3: wait for the wallet to approve the session
+    let topic: string;
+    let address: Hex;
 
-    if (!address) {
+    try {
+        const session = await conversation.external(() =>
+            walletConnect.awaitSession(pairingTopic),
+        );
+        topic = session.topic;
+        address = session.address;
+    } catch {
         await ctx.reply(
-            'Wallet connection timed out. Use /connect to try again.',
+            'Wallet connection timed out or was rejected. Use /connect to try again.',
         );
         return;
     }
@@ -104,7 +107,7 @@ export const connectWalletConversation = async (
     // Store wallet link
     const sessionExpiry = new Date(Date.now() + WC_SESSION_DURATION_MS);
     await conversation.external(() =>
-        persistence.linkWallet(userId, address as Hex, topic, sessionExpiry),
+        persistence.linkWallet(userId, address, topic, sessionExpiry),
     );
 
     await ctx.reply(

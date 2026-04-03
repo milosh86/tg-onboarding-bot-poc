@@ -25,7 +25,7 @@ A Telegram bot that guides users through DAO onboarding — wallet connection vi
 
 ```bash
 cd tg-onboarding-bot
-npm install
+pnpm install
 ```
 
 ### 2. Configure environment variables

@@ -100,7 +100,8 @@ export interface IBlockchainReader {
 // --- Port: WalletConnect Manager ---
 
 export interface IWalletConnectManager {
-    createPairing(chains: number[]): Promise<{ uri: string; topic: string }>;
+    createPairingUri(chains: number[]): Promise<{ uri: string; pairingTopic: string }>;
+    awaitSession(pairingTopic: string): Promise<{ topic: string; address: Hex }>;
     requestTransaction(topic: string, tx: ITransactionRequest): Promise<Hex>;
     getSessionAddress(topic: string): Hex | null;
     disconnectSession(topic: string): Promise<void>;
