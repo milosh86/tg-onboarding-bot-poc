@@ -24,17 +24,22 @@ export interface IPaginationParams {
     limit?: number;
 }
 
+export interface IPlugin {
+    id?: string;
+    pluginType: string;
+    pluginAddress: string;
+    governanceTokenAddress?: string;
+    underlyingTokenAddress?: string;
+    lockManagerAddress?: string;
+}
+
 export interface IDao {
     id: string;
     address: string;
     network: string;
     name: string;
     description?: string;
-    pluginType: string;
-    pluginAddress: string;
-    governanceTokenAddress?: string;
-    underlyingTokenAddress?: string;
-    lockManagerAddress?: string;
+    plugins: IPlugin[];
 }
 
 export interface IProposal {
@@ -55,15 +60,8 @@ export interface IMember {
 export interface IDaoRegistration {
     id?: string;
     daoId: string;
-    daoAddress: string;
-    network: string;
-    pluginType: string;
-    pluginAddress: string;
     tgChatId: number;
     adminTgUserId: number;
-    governanceTokenAddress?: string;
-    underlyingTokenAddress?: string;
-    lockManagerAddress?: string;
 }
 
 export interface IUserWallet {

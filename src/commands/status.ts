@@ -15,7 +15,7 @@ export const statusCommand = async (ctx: BotContext): Promise<void> => {
         return;
     }
 
-    const { persistence, blockchain } = ctx.services;
+    const { persistence, blockchain, aragon } = ctx.services;
 
     const wallet = await persistence.getWallet(userId);
     if (!wallet) {
@@ -25,13 +25,15 @@ export const statusCommand = async (ctx: BotContext): Promise<void> => {
         return;
     }
 
-    const dao = await persistence.getDaoByChat(chatId);
-    if (!dao) {
+    const registration = await persistence.getDaoByChat(chatId);
+    if (!registration) {
         await ctx.reply(
             'No DAO is linked to this group. An admin can use /register to link one.',
         );
         return;
     }
+
+    const dao = await aragon.getDao(registration.daoId);
 
     const userAddress = wallet.walletAddress;
     const chainId = networkToChainId(dao.network as Network);
@@ -41,57 +43,69 @@ export const statusCommand = async (ctx: BotContext): Promise<void> => {
         '',
     ];
 
-    // Token wrap status (if applicable)
-    if (dao.governanceTokenAddress && dao.underlyingTokenAddress) {
-        const govToken = dao.governanceTokenAddress as Hex;
-        const underlying = dao.underlyingTokenAddress as Hex;
+    for (const plugin of dao.plugins) {
+        // Token wrap status (if applicable)
+        if (plugin.governanceTokenAddress && plugin.underlyingTokenAddress) {
+            const govToken = plugin.governanceTokenAddress as Hex;
+            const underlying = plugin.underlyingTokenAddress as Hex;
 
-        const [votes, underlyingBalance] = await Promise.all([
-            blockchain.getVotes(chainId, govToken, userAddress),
-            blockchain.getBalance(chainId, underlying, userAddress),
-        ]);
+            const [votes, underlyingBalance] = await Promise.all([
+                blockchain.getVotes(chainId, govToken, userAddress),
+                blockchain.getBalance(chainId, underlying, userAddress),
+            ]);
 
-        if (votes > 0n) {
-            lines.push('Wrap tokens: Done');
-        } else if (underlyingBalance > 0n) {
-            lines.push('Wrap tokens: Needed (you hold unwrapped tokens)');
-        } else {
-            lines.push('Wrap tokens: N/A (no underlying tokens)');
+            if (votes > 0n) {
+                lines.push(`\[${plugin.pluginType}\] Wrap tokens: Done`);
+            } else if (underlyingBalance > 0n) {
+                lines.push(
+                    `\[${plugin.pluginType}\] Wrap tokens: Needed (you hold unwrapped tokens)`,
+                );
+            } else {
+                lines.push(
+                    `\[${plugin.pluginType}\] Wrap tokens: N/A (no underlying tokens)`,
+                );
+            }
+
+            // Delegation status
+            const delegate = await blockchain.getDelegate(
+                chainId,
+                govToken,
+                userAddress,
+            );
+            if (delegate !== zeroAddress) {
+                const delegateLabel =
+                    delegate === userAddress
+                        ? 'yourself'
+                        : truncateAddress(delegate);
+                lines.push(
+                    `\[${plugin.pluginType}\] Delegate: Done (to ${delegateLabel})`,
+                );
+            } else {
+                lines.push(`\[${plugin.pluginType}\] Delegate: Needed`);
+            }
         }
 
-        // Delegation status
-        const delegate = await blockchain.getDelegate(
-            chainId,
-            govToken,
-            userAddress,
-        );
-        if (delegate !== zeroAddress) {
-            const delegateLabel =
-                delegate === userAddress
-                    ? 'yourself'
-                    : truncateAddress(delegate);
-            lines.push(`Delegate: Done (to ${delegateLabel})`);
-        } else {
-            lines.push('Delegate: Needed');
-        }
-    }
+        // Lock-to-vote status (if applicable)
+        if (plugin.lockManagerAddress && plugin.governanceTokenAddress) {
+            const lockManager = plugin.lockManagerAddress as Hex;
+            const token = plugin.governanceTokenAddress as Hex;
 
-    // Lock-to-vote status (if applicable)
-    if (dao.lockManagerAddress && dao.governanceTokenAddress) {
-        const lockManager = dao.lockManagerAddress as Hex;
-        const token = dao.governanceTokenAddress as Hex;
+            const [lockedBalance, tokenBalance] = await Promise.all([
+                blockchain.getLockedBalance(chainId, lockManager, userAddress),
+                blockchain.getBalance(chainId, token, userAddress),
+            ]);
 
-        const [lockedBalance, tokenBalance] = await Promise.all([
-            blockchain.getLockedBalance(chainId, lockManager, userAddress),
-            blockchain.getBalance(chainId, token, userAddress),
-        ]);
-
-        if (lockedBalance > 0n) {
-            lines.push('Lock tokens: Done');
-        } else if (tokenBalance > 0n) {
-            lines.push('Lock tokens: Needed (you hold unlocked tokens)');
-        } else {
-            lines.push('Lock tokens: N/A (no tokens to lock)');
+            if (lockedBalance > 0n) {
+                lines.push(`\[${plugin.pluginType}\] Lock tokens: Done`);
+            } else if (tokenBalance > 0n) {
+                lines.push(
+                    `\[${plugin.pluginType}\] Lock tokens: Needed (you hold unlocked tokens)`,
+                );
+            } else {
+                lines.push(
+                    `\[${plugin.pluginType}\] Lock tokens: N/A (no tokens to lock)`,
+                );
+            }
         }
     }
 

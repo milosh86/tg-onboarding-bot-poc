@@ -57,6 +57,16 @@ Three Grammy context types exist — use the right one:
 
 WalletConnect session topics are AES-256 encrypted before being stored in PostgreSQL (`src/utils/encryption.ts`).
 
+## Aragon app reference
+
+The symlink `aragon-app/` points to the Aragon web app (`/Users/milosdz/Projects/Aragon/app`) — a Next.js project that contains the canonical business logic for DAOs and onboarding. When implementing or verifying bot behavior, cross-reference:
+
+- `aragon-app/src/plugins/` — plugin implementations: `tokenPlugin`, `lockToVotePlugin`, `multisigPlugin`, `adminPlugin`, etc. Each plugin defines the governance mechanics (wrapping, locking, delegation) that the bot replicates via transactions.
+- `aragon-app/src/modules/governance/` — proposal and voting flows.
+- `aragon-app/src/modules/createDao/` — DAO creation flow and config shapes.
+
+The bot's `IDao`, `IProposal`, `IMember` port types and the `AragonBackendClient` API calls should match what this app uses.
+
 ## Important conventions
 
 - The bot has a seed phrase detection middleware in `bot.ts` that auto-deletes messages containing potential seed phrases — don't remove this.

@@ -62,20 +62,13 @@ export const registerCommand = async (ctx: BotContext): Promise<void> => {
     const { persistence, aragon } = ctx.services;
 
     try {
-        // Fetch DAO details from Aragon backend
+        // Validate DAO exists on Aragon backend
         const dao = await aragon.getDao(daoId);
 
         await persistence.registerDao({
             daoId: dao.id,
-            daoAddress: dao.address,
-            network: dao.network,
-            pluginType: dao.pluginType,
-            pluginAddress: dao.pluginAddress,
             tgChatId: chatId,
             adminTgUserId: userId,
-            governanceTokenAddress: dao.governanceTokenAddress,
-            underlyingTokenAddress: dao.underlyingTokenAddress,
-            lockManagerAddress: dao.lockManagerAddress,
         });
 
         await ctx.reply(

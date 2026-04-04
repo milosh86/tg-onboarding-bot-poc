@@ -28,27 +28,13 @@ export class DrizzlePersistenceStore implements IPersistenceStore {
             .insert(daoRegistrations)
             .values({
                 daoId: params.daoId,
-                daoAddress: params.daoAddress,
-                network: params.network,
-                pluginType: params.pluginType,
-                pluginAddress: params.pluginAddress,
                 tgChatId: params.tgChatId,
                 adminTgUserId: params.adminTgUserId,
-                governanceTokenAddress: params.governanceTokenAddress,
-                underlyingTokenAddress: params.underlyingTokenAddress,
-                lockManagerAddress: params.lockManagerAddress,
             })
             .onConflictDoUpdate({
                 target: [daoRegistrations.daoId, daoRegistrations.tgChatId],
                 set: {
-                    daoAddress: params.daoAddress,
-                    network: params.network,
-                    pluginType: params.pluginType,
-                    pluginAddress: params.pluginAddress,
                     adminTgUserId: params.adminTgUserId,
-                    governanceTokenAddress: params.governanceTokenAddress,
-                    underlyingTokenAddress: params.underlyingTokenAddress,
-                    lockManagerAddress: params.lockManagerAddress,
                 },
             });
     }
@@ -68,15 +54,8 @@ export class DrizzlePersistenceStore implements IPersistenceStore {
         return {
             id: row.id,
             daoId: row.daoId,
-            daoAddress: row.daoAddress,
-            network: row.network,
-            pluginType: row.pluginType,
-            pluginAddress: row.pluginAddress,
             tgChatId: row.tgChatId,
             adminTgUserId: row.adminTgUserId,
-            governanceTokenAddress: row.governanceTokenAddress ?? undefined,
-            underlyingTokenAddress: row.underlyingTokenAddress ?? undefined,
-            lockManagerAddress: row.lockManagerAddress ?? undefined,
         };
     }
 

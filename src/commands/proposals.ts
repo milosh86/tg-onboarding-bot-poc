@@ -13,8 +13,8 @@ export const proposalsCommand = async (ctx: BotContext): Promise<void> => {
 
     const { persistence, aragon } = ctx.services;
 
-    const dao = await persistence.getDaoByChat(chatId);
-    if (!dao) {
+    const registration = await persistence.getDaoByChat(chatId);
+    if (!registration) {
         await ctx.reply(
             'No DAO is linked to this group. An admin can use /register to link one.',
         );
@@ -22,7 +22,10 @@ export const proposalsCommand = async (ctx: BotContext): Promise<void> => {
     }
 
     try {
-        const proposals = await aragon.getProposals(dao.daoId, { limit: 5 });
+        const [dao, proposals] = await Promise.all([
+            aragon.getDao(registration.daoId),
+            aragon.getProposals(registration.daoId, { limit: 5 }),
+        ]);
 
         if (proposals.length === 0) {
             await ctx.reply('No active proposals found.');
@@ -50,7 +53,7 @@ export const proposalsCommand = async (ctx: BotContext): Promise<void> => {
             lines.push('');
         }
 
-        const appUrl = `https://app.aragon.org/dao/${dao.network}/${dao.daoAddress}/governance/proposals`;
+        const appUrl = `https://app.aragon.org/dao/${dao.network}/${dao.address}/governance/proposals`;
 
         await ctx.reply(lines.join('\n'), {
             parse_mode: 'Markdown',

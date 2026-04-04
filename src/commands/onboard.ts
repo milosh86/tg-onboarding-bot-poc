@@ -22,7 +22,7 @@ export const onboardConversation = async (
         return;
     }
 
-    const { persistence, blockchain } = ctx.services;
+    const { persistence, blockchain, aragon } = ctx.services;
 
     const wallet = await conversation.external(() =>
         persistence.getWallet(userId),
@@ -34,15 +34,19 @@ export const onboardConversation = async (
         return;
     }
 
-    const dao = await conversation.external(() =>
+    const registration = await conversation.external(() =>
         persistence.getDaoByChat(chatId),
     );
-    if (!dao) {
+    if (!registration) {
         await ctx.reply(
             'No DAO is linked to this group. An admin can use /register to link one.',
         );
         return;
     }
+
+    const dao = await conversation.external(() =>
+        aragon.getDao(registration.daoId),
+    );
 
     const userAddress = wallet.walletAddress;
     const chainId = networkToChainId(dao.network as Network);
@@ -52,72 +56,78 @@ export const onboardConversation = async (
     const decimals = 18;
     const symbol = 'TOKEN';
 
-    // Check Token Wrap flow
-    if (dao.governanceTokenAddress && dao.underlyingTokenAddress) {
-        const govToken = dao.governanceTokenAddress as Hex;
-        const underlying = dao.underlyingTokenAddress as Hex;
+    for (const plugin of dao.plugins) {
+        // Check Token Wrap flow
+        if (plugin.governanceTokenAddress && plugin.underlyingTokenAddress) {
+            const govToken = plugin.governanceTokenAddress as Hex;
+            const underlying = plugin.underlyingTokenAddress as Hex;
 
-        const [votes, balance] = await conversation.external(() =>
-            Promise.all([
-                blockchain.getVotes(chainId, govToken, userAddress),
-                blockchain.getBalance(chainId, underlying, userAddress),
-            ]),
-        );
-
-        if (votes === 0n && balance > 0n) {
-            await wrapOnboarding(conversation, ctx, {
-                governanceTokenAddress: govToken,
-                underlyingTokenAddress: underlying,
-                network: dao.network as Network,
-                decimals,
-                symbol,
-            });
-            return;
-        }
-
-        // Check Delegation flow
-        const delegate = await conversation.external(() =>
-            blockchain.getDelegate(chainId, govToken, userAddress),
-        );
-
-        if (delegate === zeroAddress || delegate === ('0x' as Hex)) {
-            const govBalance = await conversation.external(() =>
-                blockchain.getBalance(chainId, govToken, userAddress),
+            const [votes, balance] = await conversation.external(() =>
+                Promise.all([
+                    blockchain.getVotes(chainId, govToken, userAddress),
+                    blockchain.getBalance(chainId, underlying, userAddress),
+                ]),
             );
 
-            if (govBalance > 0n) {
-                await delegationOnboarding(conversation, ctx, {
-                    tokenAddress: govToken,
+            if (votes === 0n && balance > 0n) {
+                await wrapOnboarding(conversation, ctx, {
+                    governanceTokenAddress: govToken,
+                    underlyingTokenAddress: underlying,
                     network: dao.network as Network,
                     decimals,
                     symbol,
                 });
                 return;
             }
+
+            // Check Delegation flow
+            const delegate = await conversation.external(() =>
+                blockchain.getDelegate(chainId, govToken, userAddress),
+            );
+
+            if (delegate === zeroAddress || delegate === ('0x' as Hex)) {
+                const govBalance = await conversation.external(() =>
+                    blockchain.getBalance(chainId, govToken, userAddress),
+                );
+
+                if (govBalance > 0n) {
+                    await delegationOnboarding(conversation, ctx, {
+                        tokenAddress: govToken,
+                        network: dao.network as Network,
+                        decimals,
+                        symbol,
+                    });
+                    return;
+                }
+            }
         }
-    }
 
-    // Check Lock-to-Vote flow
-    if (dao.lockManagerAddress && dao.governanceTokenAddress) {
-        const lockManager = dao.lockManagerAddress as Hex;
-        const token = dao.governanceTokenAddress as Hex;
+        // Check Lock-to-Vote flow
+        if (plugin.lockManagerAddress && plugin.governanceTokenAddress) {
+            const lockManager = plugin.lockManagerAddress as Hex;
+            const token = plugin.governanceTokenAddress as Hex;
 
-        const [lockedBalance, balance] = await conversation.external(() =>
-            Promise.all([
-                blockchain.getLockedBalance(chainId, lockManager, userAddress),
-                blockchain.getBalance(chainId, token, userAddress),
-            ]),
-        );
+            const [lockedBalance, balance] = await conversation.external(() =>
+                Promise.all([
+                    blockchain.getLockedBalance(
+                        chainId,
+                        lockManager,
+                        userAddress,
+                    ),
+                    blockchain.getBalance(chainId, token, userAddress),
+                ]),
+            );
 
-        if (lockedBalance === 0n && balance > 0n) {
-            await lockToVoteOnboarding(conversation, ctx, {
-                tokenAddress: token,
-                lockManagerAddress: lockManager,
-                network: dao.network as Network,
-                decimals,
-                symbol,
-            });
-            return;
+            if (lockedBalance === 0n && balance > 0n) {
+                await lockToVoteOnboarding(conversation, ctx, {
+                    tokenAddress: token,
+                    lockManagerAddress: lockManager,
+                    network: dao.network as Network,
+                    decimals,
+                    symbol,
+                });
+                return;
+            }
         }
     }
 

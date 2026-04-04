@@ -8,8 +8,41 @@ import type {
     IDao,
     IMember,
     IPaginationParams,
+    IPlugin,
     IProposal,
 } from '../ports/index.js';
+
+interface IBackendDaoPlugin {
+    address: string;
+    interfaceType: string;
+    lockManagerAddress?: string;
+    settings?: {
+        pluginAddress?: string;
+        token?: {
+            address?: string;
+            underlying?: string | null;
+        };
+    };
+}
+
+interface IBackendDaoResponse {
+    id: string;
+    address: string;
+    network: string;
+    name: string;
+    description?: string;
+    plugins?: IBackendDaoPlugin[];
+}
+
+function mapBackendPlugin(plugin: IBackendDaoPlugin): IPlugin {
+    return {
+        pluginType: plugin.interfaceType,
+        pluginAddress: plugin.address,
+        governanceTokenAddress: plugin.settings?.token?.address,
+        underlyingTokenAddress: plugin.settings?.token?.underlying ?? undefined,
+        lockManagerAddress: plugin.lockManagerAddress,
+    };
+}
 
 export class AragonBackendClient implements IAragonClient {
     private baseUrl: string;
@@ -25,7 +58,16 @@ export class AragonBackendClient implements IAragonClient {
                 `Failed to fetch DAO ${daoId}: ${response.statusText}`,
             );
         }
-        return response.json() as Promise<IDao>;
+        const data = (await response.json()) as IBackendDaoResponse;
+
+        return {
+            id: data.id,
+            address: data.address,
+            network: data.network,
+            name: data.name,
+            description: data.description,
+            plugins: (data.plugins ?? []).map(mapBackendPlugin),
+        };
     }
 
     async getProposals(
