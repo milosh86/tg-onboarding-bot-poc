@@ -3,51 +3,11 @@
 // These are the minimal ABI fragments needed for onboarding flows.
 // ============================================================================
 
-export const erc20WrapperAbi = [
-    {
-        type: 'function' as const,
-        name: 'depositFor' as const,
-        inputs: [
-            { name: 'account', type: 'address' as const },
-            { name: 'value', type: 'uint256' as const },
-        ],
-        outputs: [],
-        stateMutability: 'nonpayable' as const,
-    },
-    {
-        type: 'function' as const,
-        name: 'withdrawTo' as const,
-        inputs: [
-            { name: 'account', type: 'address' as const },
-            { name: 'value', type: 'uint256' as const },
-        ],
-        outputs: [],
-        stateMutability: 'nonpayable' as const,
-    },
-] as const;
-
 export const delegateTokensAbi = [
     {
         type: 'function' as const,
         name: 'delegate' as const,
         inputs: [{ name: 'delegatee', type: 'address' as const }],
-        outputs: [],
-        stateMutability: 'nonpayable' as const,
-    },
-] as const;
-
-export const lockManagerAbi = [
-    {
-        type: 'function' as const,
-        name: 'lock' as const,
-        inputs: [{ name: 'amount', type: 'uint256' as const }],
-        outputs: [],
-        stateMutability: 'nonpayable' as const,
-    },
-    {
-        type: 'function' as const,
-        name: 'unlock' as const,
-        inputs: [],
         outputs: [],
         stateMutability: 'nonpayable' as const,
     },
@@ -109,12 +69,22 @@ export const delegatesAbi = [
     },
 ] as const;
 
-export const getLockedBalanceAbi = [
+export const decimalsAbi = [
     {
         type: 'function' as const,
-        name: 'getLockedBalance' as const,
-        inputs: [{ name: 'account', type: 'address' as const }],
-        outputs: [{ type: 'uint256' as const }],
+        name: 'decimals' as const,
+        inputs: [],
+        outputs: [{ name: '', type: 'uint8' as const }],
+        stateMutability: 'view' as const,
+    },
+] as const;
+
+export const symbolAbi = [
+    {
+        type: 'function' as const,
+        name: 'symbol' as const,
+        inputs: [],
+        outputs: [{ name: '', type: 'string' as const }],
         stateMutability: 'view' as const,
     },
 ] as const;

@@ -3,7 +3,7 @@
 // Handles WalletConnect pairing, QR code generation, and session establishment.
 // ============================================================================
 
-import { InputFile } from 'grammy';
+import { InlineKeyboard, InputFile } from 'grammy';
 import QRCode from 'qrcode';
 import { Network, networkToChainId } from '../contracts';
 import type { Hex } from '../ports';

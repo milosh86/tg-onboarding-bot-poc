@@ -5,8 +5,7 @@
 import { zeroAddress } from 'viem';
 import { type Network, networkToChainId } from '../contracts/index.js';
 import { delegationOnboarding } from '../conversations/delegationOnboarding.js';
-import { lockToVoteOnboarding } from '../conversations/lockToVoteOnboarding.js';
-import { wrapOnboarding } from '../conversations/wrapOnboarding.js';
+import { escrowLockOnboarding } from '../conversations/escrowLockOnboarding.js';
 import type { Hex } from '../ports/index.js';
 import type { BotConversation, ConversationContext } from '../types.js';
 
@@ -51,28 +50,36 @@ export const onboardConversation = async (
     const userAddress = wallet.walletAddress;
     const chainId = networkToChainId(dao.network as Network);
 
-    // TODO: Fetch decimals and symbol from chain in production.
-    // For now use defaults that work for most governance tokens.
-    const decimals = 18;
-    const symbol = 'TOKEN';
-
     for (const plugin of dao.plugins) {
-        // Check Token Wrap flow
-        if (plugin.governanceTokenAddress && plugin.underlyingTokenAddress) {
-            const govToken = plugin.governanceTokenAddress as Hex;
+        if (!plugin.governanceTokenAddress) {
+            continue;
+        }
+
+        const govToken = plugin.governanceTokenAddress as Hex;
+
+        // Determine which token to show to the user for metadata
+        const displayToken = (plugin.underlyingTokenAddress ?? plugin.governanceTokenAddress) as Hex;
+        const [decimals, symbol] = await conversation.external(() =>
+            Promise.all([
+                blockchain.getDecimals(chainId, displayToken),
+                blockchain.getSymbol(chainId, displayToken),
+            ]),
+        );
+
+        // Escrow lock flow (gauge voter / token voting with votingEscrow)
+        if (plugin.votingEscrowAddress && plugin.underlyingTokenAddress) {
+            const escrow = plugin.votingEscrowAddress as Hex;
             const underlying = plugin.underlyingTokenAddress as Hex;
 
-            const [votes, balance] = await conversation.external(() =>
-                Promise.all([
-                    blockchain.getVotes(chainId, govToken, userAddress),
-                    blockchain.getBalance(chainId, underlying, userAddress),
-                ]),
+            const balance = await conversation.external(() =>
+                blockchain.getBalance(chainId, underlying, userAddress),
             );
 
-            if (votes === 0n && balance > 0n) {
-                await wrapOnboarding(conversation, ctx, {
-                    governanceTokenAddress: govToken,
+            if (balance > 0n) {
+                await escrowLockOnboarding(conversation, ctx, {
                     underlyingTokenAddress: underlying,
+                    governanceTokenAddress: govToken,
+                    votingEscrowAddress: escrow,
                     network: dao.network as Network,
                     decimals,
                     symbol,
@@ -80,48 +87,22 @@ export const onboardConversation = async (
                 return;
             }
 
-            // Check Delegation flow
-            const delegate = await conversation.external(() =>
-                blockchain.getDelegate(chainId, govToken, userAddress),
-            );
-
-            if (delegate === zeroAddress || delegate === ('0x' as Hex)) {
-                const govBalance = await conversation.external(() =>
-                    blockchain.getBalance(chainId, govToken, userAddress),
-                );
-
-                if (govBalance > 0n) {
-                    await delegationOnboarding(conversation, ctx, {
-                        tokenAddress: govToken,
-                        network: dao.network as Network,
-                        decimals,
-                        symbol,
-                    });
-                    return;
-                }
-            }
+            // Fall through to delegation check — user may have already locked
         }
 
-        // Check Lock-to-Vote flow
-        if (plugin.lockManagerAddress && plugin.governanceTokenAddress) {
-            const lockManager = plugin.lockManagerAddress as Hex;
-            const token = plugin.governanceTokenAddress as Hex;
+        // Standard delegation flow
+        const delegate = await conversation.external(() =>
+            blockchain.getDelegate(chainId, govToken, userAddress),
+        );
 
-            const [lockedBalance, balance] = await conversation.external(() =>
-                Promise.all([
-                    blockchain.getLockedBalance(
-                        chainId,
-                        lockManager,
-                        userAddress,
-                    ),
-                    blockchain.getBalance(chainId, token, userAddress),
-                ]),
+        if (delegate === zeroAddress || delegate === ('0x' as Hex)) {
+            const govBalance = await conversation.external(() =>
+                blockchain.getBalance(chainId, govToken, userAddress),
             );
 
-            if (lockedBalance === 0n && balance > 0n) {
-                await lockToVoteOnboarding(conversation, ctx, {
-                    tokenAddress: token,
-                    lockManagerAddress: lockManager,
+            if (govBalance > 0n) {
+                await delegationOnboarding(conversation, ctx, {
+                    tokenAddress: govToken,
                     network: dao.network as Network,
                     decimals,
                     symbol,

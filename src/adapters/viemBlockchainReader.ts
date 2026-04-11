@@ -7,10 +7,11 @@ import { createPublicClient, http, type PublicClient } from 'viem';
 import {
     allowanceAbi,
     balanceOfAbi,
+    decimalsAbi,
     delegatesAbi,
-    getLockedBalanceAbi,
     getVotesAbi,
     networkToChain,
+    symbolAbi,
 } from '../contracts/index.js';
 import type {
     Hex,
@@ -81,19 +82,26 @@ export class ViemBlockchainReader implements IBlockchainReader {
         return result as Hex;
     }
 
-    async getLockedBalance(
-        chainId: number,
-        lockManager: Hex,
-        account: Hex,
-    ): Promise<bigint> {
+    async getDecimals(chainId: number, token: Hex): Promise<number> {
         const client = this.getClient(chainId);
         const result = await client.readContract({
-            address: lockManager,
-            abi: getLockedBalanceAbi,
-            functionName: 'getLockedBalance',
-            args: [account],
+            address: token,
+            abi: decimalsAbi,
+            functionName: 'decimals',
+            args: [],
         });
-        return result as bigint;
+        return Number(result);
+    }
+
+    async getSymbol(chainId: number, token: Hex): Promise<string> {
+        const client = this.getClient(chainId);
+        const result = await client.readContract({
+            address: token,
+            abi: symbolAbi,
+            functionName: 'symbol',
+            args: [],
+        });
+        return result as string;
     }
 
     async getAllowance(

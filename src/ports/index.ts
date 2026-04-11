@@ -30,7 +30,7 @@ export interface IPlugin {
     pluginAddress: string;
     governanceTokenAddress?: string;
     underlyingTokenAddress?: string;
-    lockManagerAddress?: string;
+    votingEscrowAddress?: string;
 }
 
 export interface IDao {
@@ -78,11 +78,8 @@ export interface IBlockchainReader {
     getVotes(chainId: number, token: Hex, account: Hex): Promise<bigint>;
     getBalance(chainId: number, token: Hex, account: Hex): Promise<bigint>;
     getDelegate(chainId: number, token: Hex, account: Hex): Promise<Hex>;
-    getLockedBalance(
-        chainId: number,
-        lockManager: Hex,
-        account: Hex,
-    ): Promise<bigint>;
+    getDecimals(chainId: number, token: Hex): Promise<number>;
+    getSymbol(chainId: number, token: Hex): Promise<string>;
     getAllowance(
         chainId: number,
         token: Hex,
@@ -124,19 +121,7 @@ export interface IAragonClient {
 
 export interface ITransactionBuilder {
     buildApprove(token: Hex, spender: Hex, amount: bigint): ITransactionRequest;
-    buildWrap(
-        governanceToken: Hex,
-        account: Hex,
-        amount: bigint,
-    ): ITransactionRequest;
-    buildUnwrap(
-        governanceToken: Hex,
-        account: Hex,
-        amount: bigint,
-    ): ITransactionRequest;
     buildDelegate(token: Hex, delegatee: Hex): ITransactionRequest;
-    buildLock(lockManager: Hex, amount: bigint): ITransactionRequest;
-    buildUnlock(lockManager: Hex): ITransactionRequest;
     buildCreateLock(escrowContract: Hex, amount: bigint): ITransactionRequest;
 }
 

@@ -15,7 +15,9 @@ import type {
 interface IBackendDaoPlugin {
     address: string;
     interfaceType: string;
-    lockManagerAddress?: string;
+    votingEscrow?: {
+        escrowAddress?: string;
+    };
     settings?: {
         pluginAddress?: string;
         token?: {
@@ -40,7 +42,7 @@ function mapBackendPlugin(plugin: IBackendDaoPlugin): IPlugin {
         pluginAddress: plugin.address,
         governanceTokenAddress: plugin.settings?.token?.address,
         underlyingTokenAddress: plugin.settings?.token?.underlying ?? undefined,
-        lockManagerAddress: plugin.lockManagerAddress,
+        votingEscrowAddress: plugin.votingEscrow?.escrowAddress,
     };
 }
 
