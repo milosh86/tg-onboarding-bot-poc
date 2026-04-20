@@ -43,7 +43,7 @@ export const statusCommand = async (ctx: BotContext): Promise<void> => {
         '',
     ];
 
-    for (const plugin of dao.plugins) {
+    for (const plugin of dao.plugins.filter(plugin => plugin.isSupported)) {
         if (!plugin.governanceTokenAddress) {
             continue;
         }
@@ -72,23 +72,22 @@ export const statusCommand = async (ctx: BotContext): Promise<void> => {
             }
         }
 
-        // Delegation status
-        const delegate = await blockchain.getDelegate(
-            chainId,
-            govToken,
-            userAddress,
-        );
-        if (delegate !== zeroAddress && delegate !== ('0x' as Hex)) {
-            const delegateLabel =
-                delegate === userAddress
-                    ? 'yourself'
-                    : truncateAddress(delegate);
-            lines.push(
-                `\\[${plugin.pluginType}\\] Delegate: Done (to ${delegateLabel})`,
+            const delegate = await blockchain.getDelegate(
+                chainId,
+                govToken,
+                userAddress,
             );
-        } else {
-            lines.push(`\\[${plugin.pluginType}\\] Delegate: Needed`);
-        }
+            if (delegate !== zeroAddress && delegate !== ('0x' as Hex)) {
+                const delegateLabel =
+                    delegate === userAddress
+                        ? 'yourself'
+                        : truncateAddress(delegate);
+                lines.push(
+                    `\\[${plugin.pluginType}\\] Delegate: Done (to ${delegateLabel})`,
+                );
+            } else {
+                lines.push(`\\[${plugin.pluginType}\\] Delegate: Needed`);
+            }
     }
 
     if (lines.length === 2) {

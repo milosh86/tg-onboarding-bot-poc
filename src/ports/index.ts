@@ -31,6 +31,7 @@ export interface IPlugin {
     governanceTokenAddress?: string;
     underlyingTokenAddress?: string;
     votingEscrowAddress?: string;
+    isSupported: boolean;
 }
 
 export interface IDao {

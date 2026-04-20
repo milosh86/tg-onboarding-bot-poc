@@ -43,6 +43,8 @@ function mapBackendPlugin(plugin: IBackendDaoPlugin): IPlugin {
         governanceTokenAddress: plugin.settings?.token?.address,
         underlyingTokenAddress: plugin.settings?.token?.underlying ?? undefined,
         votingEscrowAddress: plugin.votingEscrow?.escrowAddress,
+        isSupported: (plugin.interfaceType === 'tokenVoting' || plugin.interfaceType === 'gauge')
+            && plugin.settings.token?.hasDelegate === true
     };
 }
 
