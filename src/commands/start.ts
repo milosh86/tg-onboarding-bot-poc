@@ -19,6 +19,7 @@ export const startCommand = async (ctx: BotContext): Promise<void> => {
             '/onboard — Start onboarding for this DAO',
             '/status — Check your onboarding status',
             '/proposals — View active proposals',
+            '/undelegate — Undelegate voting power from your wallet',
             '/register — Link a DAO to this group (admin)',
             '/unregister — Unlink a DAO from this group (admin)',
             '',

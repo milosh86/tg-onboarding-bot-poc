@@ -72,6 +72,7 @@ const main = async (): Promise<void> => {
         { command: 'disconnect', description: 'Disconnect your wallet' },
         { command: 'onboard', description: 'Start DAO onboarding' },
         { command: 'status', description: 'Check onboarding status' },
+        { command: 'undelegate', description: 'Remove your voting power delegation' },
         { command: 'proposals', description: 'View active proposals' },
         {
             command: 'register',
