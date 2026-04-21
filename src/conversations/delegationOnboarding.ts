@@ -74,14 +74,14 @@ export const delegationOnboarding = async (
     const choiceCtx = await conversation.waitForCallbackQuery(/^delegate:/);
     await choiceCtx.answerCallbackQuery();
 
-    if (choiceCtx.match === 'delegate:cancel') {
+    if (choiceCtx.callbackQuery.data === 'delegate:cancel') {
         await ctx.reply('Delegation cancelled.');
         return;
     }
 
     let delegatee: Hex;
 
-    if (choiceCtx.match === 'delegate:self') {
+    if (choiceCtx.callbackQuery.data === 'delegate:self') {
         delegatee = userAddress;
     } else {
         await ctx.reply(

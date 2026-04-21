@@ -47,7 +47,7 @@ export const connectWalletConversation = async (
 
             const response =
                 await conversation.waitForCallbackQuery(/^wallet:/);
-            if (response.match === 'wallet:keep') {
+            if (response.callbackQuery.data === 'wallet:keep') {
                 await response.answerCallbackQuery('Keeping current wallet.');
                 return;
             }

@@ -81,14 +81,14 @@ export const escrowLockOnboarding = async (
         await conversation.waitForCallbackQuery(/^escrow_lock:/);
     await amountCtx.answerCallbackQuery();
 
-    if (amountCtx.match === 'escrow_lock:cancel') {
+    if (amountCtx.callbackQuery.data === 'escrow_lock:cancel') {
         await ctx.reply('Locking cancelled.');
         return;
     }
 
     let amount: bigint;
 
-    if (amountCtx.match === 'escrow_lock:all') {
+    if (amountCtx.callbackQuery.data === 'escrow_lock:all') {
         amount = balance;
     } else {
         await ctx.reply(`Enter the amount of ${symbol} to lock:`);
@@ -163,7 +163,7 @@ export const escrowLockOnboarding = async (
             const retry =
                 await conversation.waitForCallbackQuery(/^escrow_retry:/);
             await retry.answerCallbackQuery();
-            if (retry.match === 'escrow_retry:cancel') {
+            if (retry.callbackQuery.data === 'escrow_retry:cancel') {
                 return;
             }
             await ctx.reply('Please use /onboard to try again.');
@@ -238,7 +238,7 @@ export const escrowLockOnboarding = async (
         const chainCtx = await conversation.waitForCallbackQuery(/^chain:/);
         await chainCtx.answerCallbackQuery();
 
-        if (chainCtx.match === 'chain:delegate') {
+        if (chainCtx.callbackQuery.data === 'chain:delegate') {
             await delegationOnboarding(conversation, ctx, {
                 tokenAddress: governanceTokenAddress,
                 network: params.network,

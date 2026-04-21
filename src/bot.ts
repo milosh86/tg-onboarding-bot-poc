@@ -14,7 +14,7 @@ import {
     statusCommand,
     unregisterCommand,
 } from './commands';
-import { connectWalletConversation } from './conversations';
+import { connectWalletConversation, undelegateConversation } from './conversations';
 import type { BotContext, ConversationContext, IServices, ISessionData } from './types.js';
 import { containsSeedPhrase } from './utils';
 
@@ -70,12 +70,17 @@ export const createBot = (
         id: 'onboard',
         plugins: [injectServices],
     }));
+    bot.use(createConversation(undelegateConversation, {
+        id: 'undelegate',
+        plugins: [injectServices],
+    }));
 
     // --- Command handlers ---
     bot.command('start', startCommand);
     bot.command('connect', (ctx) => ctx.conversation.enter('connectWallet'));
     bot.command('disconnect', disconnectCommand);
     bot.command('onboard', (ctx) => ctx.conversation.enter('onboard'));
+    bot.command('undelegate', (ctx) => ctx.conversation.enter('undelegate'));
     bot.command('status', statusCommand);
     bot.command('proposals', proposalsCommand);
     bot.command('register', registerCommand);
