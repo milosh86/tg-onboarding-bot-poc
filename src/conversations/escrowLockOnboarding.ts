@@ -121,6 +121,18 @@ export const escrowLockOnboarding = async (
 
     const needsApproval = allowance < amount;
 
+    // Switch to the DAO's network before any transaction
+    try {
+        await conversation.external(() =>
+            walletConnect.switchChain(wallet.wcSessionTopic!, chainId),
+        );
+    } catch {
+        await ctx.reply(
+            'Network switch rejected or timed out. Please try again with /onboard.',
+        );
+        return;
+    }
+
     if (needsApproval) {
         await ctx.reply(
             `*Step 1/2: Approve tokens*\nApproving ${formattedAmount} ${symbol} for locking.\nOpen your wallet to sign the transaction.`,
@@ -139,6 +151,7 @@ export const escrowLockOnboarding = async (
                 walletConnect.requestTransaction(
                     wallet.wcSessionTopic!,
                     approveTx,
+                    chainId,
                 ),
             );
         } catch {
@@ -182,7 +195,7 @@ export const escrowLockOnboarding = async (
     let lockHash: Hex;
     try {
         lockHash = await conversation.external(() =>
-            walletConnect.requestTransaction(wallet.wcSessionTopic!, lockTx),
+            walletConnect.requestTransaction(wallet.wcSessionTopic!, lockTx, chainId),
         );
     } catch {
         await ctx.reply(

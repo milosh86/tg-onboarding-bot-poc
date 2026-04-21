@@ -98,7 +98,8 @@ export interface IBlockchainReader {
 export interface IWalletConnectManager {
     createPairingUri(chains: number[]): Promise<{ uri: string; pairingTopic: string }>;
     awaitSession(pairingTopic: string): Promise<{ topic: string; address: Hex }>;
-    requestTransaction(topic: string, tx: ITransactionRequest): Promise<Hex>;
+    switchChain(topic: string, chainId: number): Promise<void>;
+    requestTransaction(topic: string, tx: ITransactionRequest, chainId: number): Promise<Hex>;
     getSessionAddress(topic: string): Hex | null;
     disconnectSession(topic: string): Promise<void>;
     onSessionExpired(callback: (topic: string) => void): void;

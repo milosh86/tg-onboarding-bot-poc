@@ -111,12 +111,24 @@ export const delegationOnboarding = async (
 
     const delegateTx = txBuilder.buildDelegate(tokenAddress, delegatee);
 
+    try {
+        await conversation.external(() =>
+            walletConnect.switchChain(wallet.wcSessionTopic!, chainId),
+        );
+    } catch {
+        await ctx.reply(
+            'Network switch rejected or timed out. Please try again with /onboard.',
+        );
+        return;
+    }
+
     let txHash: Hex;
     try {
         txHash = await conversation.external(() =>
             walletConnect.requestTransaction(
                 wallet.wcSessionTopic!,
                 delegateTx,
+                chainId,
             ),
         );
     } catch {

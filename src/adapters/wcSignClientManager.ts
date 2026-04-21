@@ -59,9 +59,13 @@ export class WcSignClientManager implements IWalletConnectManager {
         const client = this.getClient();
 
         const { uri, approval } = await client.connect({
-            requiredNamespaces: {
+            optionalNamespaces: {
                 eip155: {
-                    methods: ['eth_sendTransaction'],
+                    methods: [
+                        'eth_sendTransaction',
+                        'wallet_switchEthereumChain',
+                        'wallet_addEthereumChain',
+                    ],
                     chains: chains.map((id) => `eip155:${id}`),
                     events: ['chainChanged', 'accountsChanged'],
                 },
@@ -98,19 +102,64 @@ export class WcSignClientManager implements IWalletConnectManager {
         return { topic: session.topic, address };
     }
 
+    async switchChain(topic: string, chainId: number): Promise<void> {
+        const client = this.getClient();
+        const session = client.session.get(topic);
+        const accounts = session.namespaces['eip155']?.accounts ?? [];
+
+        if (accounts.some((a) => a.startsWith(`eip155:${chainId}:`))) return;
+
+        // Route the switch request through any chain already in the session
+        const requestChainId = accounts[0]?.split(':')[1];
+        if (!requestChainId) throw new Error('No accounts in WalletConnect session');
+
+        await client.request({
+            topic,
+            chainId: `eip155:${requestChainId}`,
+            request: {
+                method: 'wallet_switchEthereumChain',
+                params: [{ chainId: `0x${chainId.toString(16)}` }],
+            },
+        });
+
+        // Wait for the wallet to emit session_update reflecting the new chain.
+        // Fall through after 5 s if the wallet doesn't update the session namespace.
+        await new Promise<void>((resolve) => {
+            const timer = setTimeout(resolve, 5_000);
+            const onUpdate = ({
+                topic: t,
+                params,
+            }: {
+                topic: string;
+                params: { namespaces: Record<string, { accounts?: string[] }> };
+            }) => {
+                if (t !== topic) return;
+                const updated = params.namespaces?.['eip155']?.accounts ?? [];
+                if (updated.some((a) => a.startsWith(`eip155:${chainId}:`))) {
+                    clearTimeout(timer);
+                    client.off('session_update', onUpdate);
+                    resolve();
+                }
+            };
+            client.on('session_update', onUpdate);
+        });
+    }
+
     async requestTransaction(
         topic: string,
         tx: ITransactionRequest,
+        chainId: number,
     ): Promise<Hex> {
         const client = this.getClient();
 
         const session = client.session.get(topic);
-        const account = session.namespaces['eip155']?.accounts[0];
+        const accounts = session.namespaces['eip155']?.accounts ?? [];
+        const account = accounts.find((a) => a.startsWith(`eip155:${chainId}:`));
         if (!account) {
-            throw new Error('No account found in WalletConnect session');
+            throw new Error(`Chain ${chainId} not found in WalletConnect session`);
         }
 
-        const [, chainId, address] = account.split(':');
+        const address = account.split(':')[2];
 
         const result = await client.request<string>({
             topic,
