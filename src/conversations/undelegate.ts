@@ -56,11 +56,7 @@ export const undelegateConversation = async (
             blockchain.getDelegate(chainId, tokenAddress, userAddress),
         );
 
-        if (
-            delegate === zeroAddress ||
-            delegate === ('0x' as Hex) ||
-            delegate.toLowerCase() === userAddress.toLowerCase()
-        ) {
+        if (delegate === zeroAddress || delegate === ('0x' as Hex)) {
             continue;
         }
 
