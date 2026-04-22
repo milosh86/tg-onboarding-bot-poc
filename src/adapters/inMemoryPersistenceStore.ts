@@ -6,25 +6,43 @@
 
 import type {
     Hex,
-    IDaoRegistration,
     IPersistenceStore,
+    IUserDao,
     IUserWallet,
 } from '../ports/index.js';
 
 export class InMemoryPersistenceStore implements IPersistenceStore {
-    private daos = new Map<number, IDaoRegistration>();
+    private userDaos = new Map<string, IUserDao>();
     private wallets = new Map<number, IUserWallet>();
 
-    async registerDao(params: IDaoRegistration): Promise<void> {
-        this.daos.set(params.tgChatId, { ...params });
+    private userDaoKey(tgUserId: number, daoId: string): string {
+        return `${tgUserId}:${daoId}`;
     }
 
-    async getDaoByChat(chatId: number): Promise<IDaoRegistration | null> {
-        return this.daos.get(chatId) ?? null;
+    async addUserDao(tgUserId: number, daoId: string): Promise<void> {
+        const key = this.userDaoKey(tgUserId, daoId);
+        if (!this.userDaos.has(key)) {
+            this.userDaos.set(key, {
+                tgUserId,
+                daoId,
+                notificationsEnabled: false,
+                addedAt: new Date(),
+            });
+        }
     }
 
-    async unregisterDao(chatId: number): Promise<void> {
-        this.daos.delete(chatId);
+    async getUserDaos(tgUserId: number): Promise<IUserDao[]> {
+        return Array.from(this.userDaos.values()).filter(
+            (d) => d.tgUserId === tgUserId,
+        );
+    }
+
+    async getUserDao(tgUserId: number, daoId: string): Promise<IUserDao | null> {
+        return this.userDaos.get(this.userDaoKey(tgUserId, daoId)) ?? null;
+    }
+
+    async removeUserDao(tgUserId: number, daoId: string): Promise<void> {
+        this.userDaos.delete(this.userDaoKey(tgUserId, daoId));
     }
 
     async linkWallet(

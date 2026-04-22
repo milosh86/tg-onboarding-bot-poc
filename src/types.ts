@@ -15,6 +15,7 @@ import type {
 export interface ISessionData {
     walletAddress?: string;
     wcSessionTopic?: string;
+    activeDaoId?: string;
 }
 
 export interface IServices {

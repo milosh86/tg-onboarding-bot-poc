@@ -23,6 +23,7 @@ interface IBackendDaoPlugin {
         token?: {
             address?: string;
             underlying?: string | null;
+            hasDelegate?: boolean;
         };
     };
 }
@@ -36,6 +37,8 @@ interface IBackendDaoResponse {
     plugins?: IBackendDaoPlugin[];
 }
 
+const SUPPORTED_PLUGIN_TYPES = new Set(['tokenVoting', 'gauge', 'lockToVote']);
+
 function mapBackendPlugin(plugin: IBackendDaoPlugin): IPlugin {
     return {
         pluginType: plugin.interfaceType,
@@ -43,8 +46,7 @@ function mapBackendPlugin(plugin: IBackendDaoPlugin): IPlugin {
         governanceTokenAddress: plugin.settings?.token?.address,
         underlyingTokenAddress: plugin.settings?.token?.underlying ?? undefined,
         votingEscrowAddress: plugin.votingEscrow?.escrowAddress,
-        isSupported: (plugin.interfaceType === 'tokenVoting' || plugin.interfaceType === 'gauge')
-            && plugin.settings.token?.hasDelegate === true
+        isSupported: SUPPORTED_PLUGIN_TYPES.has(plugin.interfaceType) && plugin.settings?.token?.hasDelegate === true,
     };
 }
 
@@ -56,7 +58,7 @@ export class AragonBackendClient implements IAragonClient {
     }
 
     async getDao(daoId: string): Promise<IDao> {
-        const response = await fetch(`${this.baseUrl}/daos/${daoId}`);
+        const response = await fetch(`${this.baseUrl}/v2/daos/${daoId}`);
         if (!response.ok) {
             throw new Error(
                 `Failed to fetch DAO ${daoId}: ${response.statusText}`,
@@ -76,25 +78,17 @@ export class AragonBackendClient implements IAragonClient {
 
     async getProposals(
         daoId: string,
-        params: IPaginationParams,
+        _params: IPaginationParams,
     ): Promise<IProposal[]> {
-        const searchParams = new URLSearchParams();
-        if (params.page != null) {
-            searchParams.set('page', String(params.page));
-        }
-        if (params.limit != null) {
-            searchParams.set('limit', String(params.limit));
-        }
-
-        const response = await fetch(
-            `${this.baseUrl}/daos/${daoId}/proposals?${searchParams.toString()}`,
-        );
+        const url = `${this.baseUrl}/v2/proposals?daoId=${encodeURIComponent(daoId)}`;
+        const response = await fetch(url);
         if (!response.ok) {
             throw new Error(
-                `Failed to fetch proposals: ${response.statusText}`,
+                `Failed to fetch proposals from ${url}: ${response.statusText}`,
             );
         }
-        return response.json() as Promise<IProposal[]>;
+        const body = (await response.json()) as { data: IProposal[] };
+        return body.data;
     }
 
     async getMembers(
@@ -110,7 +104,7 @@ export class AragonBackendClient implements IAragonClient {
         }
 
         const response = await fetch(
-            `${this.baseUrl}/plugins/${pluginAddress}/members?${searchParams.toString()}`,
+            `${this.baseUrl}/v2/plugins/${pluginAddress}/members?${searchParams.toString()}`,
         );
         if (!response.ok) {
             throw new Error(`Failed to fetch members: ${response.statusText}`);

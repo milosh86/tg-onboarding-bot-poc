@@ -1,56 +1,42 @@
 // ============================================================================
-// /status command — Show onboarding status for the user in this DAO.
+// /status command — Show onboarding status for the user in the active DAO.
 // ============================================================================
 
 import { zeroAddress } from 'viem';
 import { type Network, networkToChainId } from '../contracts/index.js';
 import type { Hex } from '../ports/index.js';
 import type { BotContext } from '../types.js';
+import { getActiveDao } from '../utils/activeDao.js';
 import { truncateAddress } from '../utils/format.js';
 
 export const statusCommand = async (ctx: BotContext): Promise<void> => {
     const userId = ctx.from?.id;
-    const chatId = ctx.chat?.id;
-    if (!userId || !chatId) {
-        return;
-    }
+    if (!userId) return;
 
-    const { persistence, blockchain, aragon } = ctx.services;
+    const { persistence, blockchain } = ctx.services;
 
     const wallet = await persistence.getWallet(userId);
     if (!wallet) {
-        await ctx.reply(
-            'No wallet connected. Use /connect in a DM with me first.',
-        );
+        await ctx.reply('No wallet connected. Use /connect first.');
         return;
     }
 
-    const registration = await persistence.getDaoByChat(chatId);
-    if (!registration) {
-        await ctx.reply(
-            'No DAO is linked to this group. An admin can use /register to link one.',
-        );
-        return;
-    }
-
-    const dao = await aragon.getDao(registration.daoId);
+    const dao = await getActiveDao(ctx);
+    if (!dao) return;
 
     const userAddress = wallet.walletAddress;
     const chainId = networkToChainId(dao.network as Network);
 
     const lines: string[] = [
-        `*DAO Status for ${truncateAddress(userAddress)}*`,
+        `*[${dao.name}] Status for ${truncateAddress(userAddress)}*`,
         '',
     ];
 
-    for (const plugin of dao.plugins.filter(plugin => plugin.isSupported)) {
-        if (!plugin.governanceTokenAddress) {
-            continue;
-        }
+    for (const plugin of dao.plugins.filter((p) => p.isSupported)) {
+        if (!plugin.governanceTokenAddress) continue;
 
         const govToken = plugin.governanceTokenAddress as Hex;
 
-        // Escrow lock status
         if (plugin.votingEscrowAddress && plugin.underlyingTokenAddress) {
             const underlying = plugin.underlyingTokenAddress as Hex;
 
@@ -72,22 +58,16 @@ export const statusCommand = async (ctx: BotContext): Promise<void> => {
             }
         }
 
-            const delegate = await blockchain.getDelegate(
-                chainId,
-                govToken,
-                userAddress,
+        const delegate = await blockchain.getDelegate(chainId, govToken, userAddress);
+        if (delegate !== zeroAddress && delegate !== ('0x' as Hex)) {
+            const delegateLabel =
+                delegate === userAddress ? 'yourself' : truncateAddress(delegate);
+            lines.push(
+                `\\[${plugin.pluginType}\\] Delegate: Done (to ${delegateLabel})`,
             );
-            if (delegate !== zeroAddress && delegate !== ('0x' as Hex)) {
-                const delegateLabel =
-                    delegate === userAddress
-                        ? 'yourself'
-                        : truncateAddress(delegate);
-                lines.push(
-                    `\\[${plugin.pluginType}\\] Delegate: Done (to ${delegateLabel})`,
-                );
-            } else {
-                lines.push(`\\[${plugin.pluginType}\\] Delegate: Needed`);
-            }
+        } else {
+            lines.push(`\\[${plugin.pluginType}\\] Delegate: Needed`);
+        }
     }
 
     if (lines.length === 2) {

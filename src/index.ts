@@ -68,20 +68,13 @@ const main = async (): Promise<void> => {
     // Set bot commands menu
     await bot.api.setMyCommands([
         { command: 'start', description: 'Welcome message and help' },
+        { command: 'dao', description: 'View and switch tracked DAOs' },
         { command: 'connect', description: 'Connect your wallet' },
         { command: 'disconnect', description: 'Disconnect your wallet' },
         { command: 'onboard', description: 'Start DAO onboarding' },
         { command: 'status', description: 'Check onboarding status' },
-        { command: 'undelegate', description: 'Remove your voting power delegation' },
         { command: 'proposals', description: 'View active proposals' },
-        {
-            command: 'register',
-            description: 'Link a DAO to this group (admin)',
-        },
-        {
-            command: 'unregister',
-            description: 'Unlink DAO from this group (admin)',
-        },
+        { command: 'undelegate', description: 'Remove your voting power delegation' },
     ]);
 
     logger.info('Bot is starting polling...');

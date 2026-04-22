@@ -14,4 +14,4 @@ export const createDb = () => {
 
 export type Db = ReturnType<typeof createDb>;
 
-export { daoRegistrations, userWallets } from './schema.js';
+export { userDaos, userWallets } from './schema.js';

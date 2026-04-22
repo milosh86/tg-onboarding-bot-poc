@@ -6,13 +6,13 @@ import { conversations, createConversation } from '@grammyjs/conversations';
 import { Bot, type StorageAdapter, session } from 'grammy';
 import pino from 'pino';
 import {
+    daoCommand,
+    daoSwitchCallback,
     disconnectCommand,
     onboardConversation,
     proposalsCommand,
-    registerCommand,
     startCommand,
     statusCommand,
-    unregisterCommand,
 } from './commands';
 import { connectWalletConversation, undelegateConversation } from './conversations';
 import type { BotContext, ConversationContext, IServices, ISessionData } from './types.js';
@@ -36,7 +36,6 @@ export const createBot = (
     // --- Middleware: seed phrase detection ---
     bot.on('message:text', (ctx, next) => {
         if (containsSeedPhrase(ctx.message.text)) {
-            // Auto-delete the message to protect the user
             ctx.deleteMessage().catch(() => undefined);
             ctx.reply(
                 'Your message was deleted because it appeared to contain a seed phrase. Never share your seed phrase with anyone!',
@@ -83,8 +82,10 @@ export const createBot = (
     bot.command('undelegate', (ctx) => ctx.conversation.enter('undelegate'));
     bot.command('status', statusCommand);
     bot.command('proposals', proposalsCommand);
-    bot.command('register', registerCommand);
-    bot.command('unregister', unregisterCommand);
+    bot.command('dao', daoCommand);
+
+    // --- Callback query handlers ---
+    bot.callbackQuery(/^d:/, daoSwitchCallback);
 
     // --- Error handler ---
     bot.catch((err) => {

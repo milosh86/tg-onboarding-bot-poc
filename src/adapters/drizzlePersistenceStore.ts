@@ -1,15 +1,15 @@
 // ============================================================================
 // Drizzle-based persistence store adapter.
-// Handles DAO registrations and wallet connections in PostgreSQL.
+// Handles user DAO tracking and wallet connections in PostgreSQL.
 // ============================================================================
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { daoRegistrations, userWallets } from '../db/schema.js';
+import { userDaos, userWallets } from '../db/schema.js';
 import type {
     Hex,
-    IDaoRegistration,
     IPersistenceStore,
+    IUserDao,
     IUserWallet,
 } from '../ports/index.js';
 import { decrypt, encrypt } from '../utils/encryption.js';
@@ -23,46 +23,49 @@ export class DrizzlePersistenceStore implements IPersistenceStore {
         this.encryptionKey = encryptionKey;
     }
 
-    async registerDao(params: IDaoRegistration): Promise<void> {
+    async addUserDao(tgUserId: number, daoId: string): Promise<void> {
         await this.db
-            .insert(daoRegistrations)
-            .values({
-                daoId: params.daoId,
-                tgChatId: params.tgChatId,
-                adminTgUserId: params.adminTgUserId,
-            })
-            .onConflictDoUpdate({
-                target: [daoRegistrations.daoId, daoRegistrations.tgChatId],
-                set: {
-                    adminTgUserId: params.adminTgUserId,
-                },
-            });
+            .insert(userDaos)
+            .values({ tgUserId, daoId, notificationsEnabled: false })
+            .onConflictDoNothing();
     }
 
-    async getDaoByChat(chatId: number): Promise<IDaoRegistration | null> {
+    async getUserDaos(tgUserId: number): Promise<IUserDao[]> {
         const rows = await this.db
             .select()
-            .from(daoRegistrations)
-            .where(eq(daoRegistrations.tgChatId, chatId))
+            .from(userDaos)
+            .where(eq(userDaos.tgUserId, tgUserId));
+
+        return rows.map((row) => ({
+            tgUserId: row.tgUserId,
+            daoId: row.daoId,
+            notificationsEnabled: row.notificationsEnabled,
+            addedAt: row.addedAt ?? undefined,
+        }));
+    }
+
+    async getUserDao(tgUserId: number, daoId: string): Promise<IUserDao | null> {
+        const rows = await this.db
+            .select()
+            .from(userDaos)
+            .where(and(eq(userDaos.tgUserId, tgUserId), eq(userDaos.daoId, daoId)))
             .limit(1);
 
         const row = rows[0];
-        if (!row) {
-            return null;
-        }
+        if (!row) return null;
 
         return {
-            id: row.id,
+            tgUserId: row.tgUserId,
             daoId: row.daoId,
-            tgChatId: row.tgChatId,
-            adminTgUserId: row.adminTgUserId,
+            notificationsEnabled: row.notificationsEnabled,
+            addedAt: row.addedAt ?? undefined,
         };
     }
 
-    async unregisterDao(chatId: number): Promise<void> {
+    async removeUserDao(tgUserId: number, daoId: string): Promise<void> {
         await this.db
-            .delete(daoRegistrations)
-            .where(eq(daoRegistrations.tgChatId, chatId));
+            .delete(userDaos)
+            .where(and(eq(userDaos.tgUserId, tgUserId), eq(userDaos.daoId, daoId)));
     }
 
     async linkWallet(
@@ -100,9 +103,7 @@ export class DrizzlePersistenceStore implements IPersistenceStore {
             .limit(1);
 
         const row = rows[0];
-        if (!row) {
-            return null;
-        }
+        if (!row) return null;
 
         const wcSessionTopic = row.wcSessionTopicEncrypted
             ? decrypt(row.wcSessionTopicEncrypted, this.encryptionKey)

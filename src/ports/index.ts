@@ -46,10 +46,9 @@ export interface IDao {
 export interface IProposal {
     id: string;
     title: string;
-    status: string;
-    startDate: string;
-    endDate: string;
-    slug: string;
+    startDate: number; // unix seconds
+    endDate: number;   // unix seconds
+    pluginAddress: string;
 }
 
 export interface IMember {
@@ -58,11 +57,11 @@ export interface IMember {
     delegatee?: string;
 }
 
-export interface IDaoRegistration {
-    id?: string;
+export interface IUserDao {
+    tgUserId: number;
     daoId: string;
-    tgChatId: number;
-    adminTgUserId: number;
+    notificationsEnabled: boolean;
+    addedAt?: Date;
 }
 
 export interface IUserWallet {
@@ -130,9 +129,10 @@ export interface ITransactionBuilder {
 // --- Port: Persistence Store ---
 
 export interface IPersistenceStore {
-    registerDao(params: IDaoRegistration): Promise<void>;
-    getDaoByChat(chatId: number): Promise<IDaoRegistration | null>;
-    unregisterDao(chatId: number): Promise<void>;
+    addUserDao(tgUserId: number, daoId: string): Promise<void>;
+    getUserDaos(tgUserId: number): Promise<IUserDao[]>;
+    getUserDao(tgUserId: number, daoId: string): Promise<IUserDao | null>;
+    removeUserDao(tgUserId: number, daoId: string): Promise<void>;
     linkWallet(
         tgUserId: number,
         address: Hex,

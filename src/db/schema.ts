@@ -12,16 +12,16 @@ import {
     uuid,
 } from 'drizzle-orm/pg-core';
 
-export const daoRegistrations = pgTable(
-    'dao_registrations',
+export const userDaos = pgTable(
+    'user_daos',
     {
         id: uuid('id').primaryKey().defaultRandom(),
+        tgUserId: bigint('tg_user_id', { mode: 'number' }).notNull(),
         daoId: text('dao_id').notNull(),
-        tgChatId: bigint('tg_chat_id', { mode: 'number' }).notNull(),
-        adminTgUserId: bigint('admin_tg_user_id', { mode: 'number' }).notNull(),
-        createdAt: timestamp('created_at', { withTimezone: true }).defaultNow(),
+        notificationsEnabled: boolean('notifications_enabled').default(false).notNull(),
+        addedAt: timestamp('added_at', { withTimezone: true }).defaultNow(),
     },
-    (table) => [unique('dao_chat_unique').on(table.daoId, table.tgChatId)],
+    (table) => [unique('user_dao_unique').on(table.tgUserId, table.daoId)],
 );
 
 export const userWallets = pgTable(

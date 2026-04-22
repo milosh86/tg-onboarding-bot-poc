@@ -8,6 +8,7 @@ import { delegationOnboarding } from '../conversations/delegationOnboarding.js';
 import { escrowLockOnboarding } from '../conversations/escrowLockOnboarding.js';
 import type { Hex } from '../ports/index.js';
 import type { BotConversation, ConversationContext } from '../types.js';
+import { getActiveDao } from '../utils/activeDao.js';
 
 // This is used as the grammy conversation entry point.
 // It auto-detects which onboarding flow the user needs.
@@ -16,36 +17,22 @@ export const onboardConversation = async (
     ctx: ConversationContext,
 ): Promise<void> => {
     const userId = ctx.from?.id;
-    const chatId = ctx.chat?.id;
-    if (!userId || !chatId) {
-        return;
-    }
+    if (!userId) return;
 
-    const { persistence, blockchain, aragon } = ctx.services;
+    const { persistence, blockchain } = ctx.services;
 
     const wallet = await conversation.external(() =>
         persistence.getWallet(userId),
     );
     if (!wallet?.wcSessionTopic) {
         await ctx.reply(
-            'Please connect your wallet first with /connect in a DM with me.',
+            'Please connect your wallet first with /connect.',
         );
         return;
     }
 
-    const registration = await conversation.external(() =>
-        persistence.getDaoByChat(chatId),
-    );
-    if (!registration) {
-        await ctx.reply(
-            'No DAO is linked to this group. An admin can use /register to link one.',
-        );
-        return;
-    }
-
-    const dao = await conversation.external(() =>
-        aragon.getDao(registration.daoId),
-    );
+    const dao = await conversation.external((outerCtx) => getActiveDao(outerCtx));
+    if (!dao) return;
 
     const userAddress = wallet.walletAddress;
     const chainId = networkToChainId(dao.network as Network);
@@ -57,7 +44,6 @@ export const onboardConversation = async (
 
         const govToken = plugin.governanceTokenAddress as Hex;
 
-        // Determine which token to show to the user for metadata
         const displayToken = (plugin.underlyingTokenAddress ?? plugin.governanceTokenAddress) as Hex;
         const [decimals, symbol] = await conversation.external(() =>
             Promise.all([
@@ -66,7 +52,6 @@ export const onboardConversation = async (
             ]),
         );
 
-        // Escrow lock flow (gauge voter / token voting with votingEscrow)
         if (plugin.votingEscrowAddress && plugin.underlyingTokenAddress) {
             const escrow = plugin.votingEscrowAddress as Hex;
             const underlying = plugin.underlyingTokenAddress as Hex;
@@ -86,11 +71,8 @@ export const onboardConversation = async (
                 });
                 return;
             }
-
-            // Fall through to delegation check — user may have already locked
         }
 
-        // Standard delegation flow
         const delegate = await conversation.external(() =>
             blockchain.getDelegate(chainId, govToken, userAddress),
         );
