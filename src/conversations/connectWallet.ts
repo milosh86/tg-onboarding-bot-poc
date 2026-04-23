@@ -10,6 +10,29 @@ import type { Hex } from '../ports';
 import type { BotConversation, ConversationContext } from '../types.js';
 import { truncateAddress } from '../utils';
 
+// Only wallets with confirmed HTTPS universal links are included here.
+// Custom schemes (oneinch://, uniswap://, etc.) and wallets using proprietary
+// protocols (Coinbase WalletLink) don't work reliably in Telegram inline buttons.
+const WALLET_DEEP_LINKS = [
+    { name: 'MetaMask', url: (uri: string) => `https://metamask.app.link/wc?uri=${encodeURIComponent(uri)}` },
+    { name: 'Rainbow', url: (uri: string) => `https://rnbwapp.com/wc?uri=${encodeURIComponent(uri)}` },
+    { name: 'Trust Wallet', url: (uri: string) => `https://link.trustwallet.com/wc?uri=${encodeURIComponent(uri)}` },
+];
+
+function buildWalletKeyboard(uri: string): InlineKeyboard {
+    const kb = new InlineKeyboard();
+    for (let i = 0; i < WALLET_DEEP_LINKS.length; i += 2) {
+        const a = WALLET_DEEP_LINKS[i];
+        const b = WALLET_DEEP_LINKS[i + 1];
+        if (b) {
+            kb.url(a.name, a.url(uri)).url(b.name, b.url(uri)).row();
+        } else {
+            kb.url(a.name, a.url(uri)).row();
+        }
+    }
+    return kb;
+}
+
 const WC_SESSION_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
 
 const supportedChainIds = Object.values(Network).map(networkToChainId);
@@ -79,13 +102,15 @@ export const connectWalletConversation = async (
         return;
     }
 
-    // Step 2: show QR code before waiting for approval
+    // Step 2: show QR code and wallet deep links before waiting for approval
     const qrBuffer = await conversation.external(() =>
         QRCode.toBuffer(uri, { width: 300, margin: 2 }),
     );
     await ctx.replyWithPhoto(new InputFile(qrBuffer, 'qrcode.png'), {
-        caption: 'Scan this QR code with your mobile wallet app (MetaMask, Rainbow, etc.).',
+        caption: 'Scan the QR code, or tap a button below to open your wallet.\n\nIf the button opens the app without a connection prompt, copy the URI below and paste it into your wallet\'s WalletConnect scanner.',
+        reply_markup: buildWalletKeyboard(uri),
     });
+    await ctx.reply(`<code>${uri}</code>`, { parse_mode: 'HTML' });
 
     // Step 3: wait for the wallet to approve the session
     let topic: string;
