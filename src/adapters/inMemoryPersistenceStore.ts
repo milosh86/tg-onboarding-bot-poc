@@ -14,6 +14,7 @@ import type {
 export class InMemoryPersistenceStore implements IPersistenceStore {
     private userDaos = new Map<string, IUserDao>();
     private wallets = new Map<number, IUserWallet>();
+    private seenProposalIds = new Map<string, string[]>();
 
     private userDaoKey(tgUserId: number, daoId: string): string {
         return `${tgUserId}:${daoId}`;
@@ -25,7 +26,7 @@ export class InMemoryPersistenceStore implements IPersistenceStore {
             this.userDaos.set(key, {
                 tgUserId,
                 daoId,
-                notificationsEnabled: false,
+                notificationsEnabled: true,
                 addedAt: new Date(),
             });
         }
@@ -43,6 +44,37 @@ export class InMemoryPersistenceStore implements IPersistenceStore {
 
     async removeUserDao(tgUserId: number, daoId: string): Promise<void> {
         this.userDaos.delete(this.userDaoKey(tgUserId, daoId));
+    }
+
+    async setNotificationsEnabled(
+        tgUserId: number,
+        daoId: string,
+        enabled: boolean,
+    ): Promise<void> {
+        const existing = this.userDaos.get(this.userDaoKey(tgUserId, daoId));
+        if (existing) existing.notificationsEnabled = enabled;
+    }
+
+    async getDaoIdsWithSubscribers(): Promise<string[]> {
+        const ids = new Set<string>();
+        for (const d of this.userDaos.values()) {
+            if (d.notificationsEnabled) ids.add(d.daoId);
+        }
+        return Array.from(ids);
+    }
+
+    async getSubscribers(daoId: string): Promise<number[]> {
+        return Array.from(this.userDaos.values())
+            .filter((d) => d.daoId === daoId && d.notificationsEnabled)
+            .map((d) => d.tgUserId);
+    }
+
+    async getSeenProposalIds(daoId: string): Promise<string[]> {
+        return this.seenProposalIds.get(daoId) ?? [];
+    }
+
+    async setSeenProposalIds(daoId: string, ids: string[]): Promise<void> {
+        this.seenProposalIds.set(daoId, ids);
     }
 
     async linkWallet(

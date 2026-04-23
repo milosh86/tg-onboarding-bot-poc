@@ -11,6 +11,7 @@ import {
     unique,
     uuid,
 } from 'drizzle-orm/pg-core';
+import { sql } from 'drizzle-orm';
 
 export const userDaos = pgTable(
     'user_daos',
@@ -18,11 +19,20 @@ export const userDaos = pgTable(
         id: uuid('id').primaryKey().defaultRandom(),
         tgUserId: bigint('tg_user_id', { mode: 'number' }).notNull(),
         daoId: text('dao_id').notNull(),
-        notificationsEnabled: boolean('notifications_enabled').default(false).notNull(),
+        notificationsEnabled: boolean('notifications_enabled').default(true).notNull(),
         addedAt: timestamp('added_at', { withTimezone: true }).defaultNow(),
     },
     (table) => [unique('user_dao_unique').on(table.tgUserId, table.daoId)],
 );
+
+export const daoProposalState = pgTable('dao_proposal_state', {
+    daoId: text('dao_id').primaryKey(),
+    seenProposalIds: text('seen_proposal_ids')
+        .array()
+        .notNull()
+        .default(sql`'{}'::text[]`),
+    lastPolledAt: timestamp('last_polled_at', { withTimezone: true }),
+});
 
 export const userWallets = pgTable(
     'user_wallets',

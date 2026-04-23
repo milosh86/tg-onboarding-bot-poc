@@ -3,9 +3,9 @@
 // Handles user DAO tracking and wallet connections in PostgreSQL.
 // ============================================================================
 
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { Db } from '../db/index.js';
-import { userDaos, userWallets } from '../db/schema.js';
+import { daoProposalState, userDaos, userWallets } from '../db/schema.js';
 import type {
     Hex,
     IPersistenceStore,
@@ -26,7 +26,7 @@ export class DrizzlePersistenceStore implements IPersistenceStore {
     async addUserDao(tgUserId: number, daoId: string): Promise<void> {
         await this.db
             .insert(userDaos)
-            .values({ tgUserId, daoId, notificationsEnabled: false })
+            .values({ tgUserId, daoId })
             .onConflictDoNothing();
     }
 
@@ -66,6 +66,57 @@ export class DrizzlePersistenceStore implements IPersistenceStore {
         await this.db
             .delete(userDaos)
             .where(and(eq(userDaos.tgUserId, tgUserId), eq(userDaos.daoId, daoId)));
+    }
+
+    async setNotificationsEnabled(
+        tgUserId: number,
+        daoId: string,
+        enabled: boolean,
+    ): Promise<void> {
+        await this.db
+            .update(userDaos)
+            .set({ notificationsEnabled: enabled })
+            .where(and(eq(userDaos.tgUserId, tgUserId), eq(userDaos.daoId, daoId)));
+    }
+
+    async getDaoIdsWithSubscribers(): Promise<string[]> {
+        const rows = await this.db
+            .selectDistinct({ daoId: userDaos.daoId })
+            .from(userDaos)
+            .where(eq(userDaos.notificationsEnabled, true));
+        return rows.map((r) => r.daoId);
+    }
+
+    async getSubscribers(daoId: string): Promise<number[]> {
+        const rows = await this.db
+            .select({ tgUserId: userDaos.tgUserId })
+            .from(userDaos)
+            .where(
+                and(
+                    eq(userDaos.daoId, daoId),
+                    eq(userDaos.notificationsEnabled, true),
+                ),
+            );
+        return rows.map((r) => r.tgUserId);
+    }
+
+    async getSeenProposalIds(daoId: string): Promise<string[]> {
+        const rows = await this.db
+            .select({ ids: daoProposalState.seenProposalIds })
+            .from(daoProposalState)
+            .where(eq(daoProposalState.daoId, daoId))
+            .limit(1);
+        return rows[0]?.ids ?? [];
+    }
+
+    async setSeenProposalIds(daoId: string, ids: string[]): Promise<void> {
+        await this.db
+            .insert(daoProposalState)
+            .values({ daoId, seenProposalIds: ids, lastPolledAt: new Date() })
+            .onConflictDoUpdate({
+                target: daoProposalState.daoId,
+                set: { seenProposalIds: ids, lastPolledAt: sql`now()` },
+            });
     }
 
     async linkWallet(

@@ -20,5 +20,7 @@ export const truncateAddress = (address: string): string =>
 export const containsSeedPhrase = (text: string): boolean =>
     SEED_PHRASE_REGEX.test(text);
 
+// Escape the characters Telegram's legacy Markdown parser treats as entities.
+// Use on user-controlled strings before embedding them in parse_mode: 'Markdown'.
 export const escapeMarkdown = (text: string): string =>
-    text.replace(/[_*[\]()~`>#+\-=|{}.!]/g, '\\$&');
+    text.replace(/[_*`[]/g, '\\$&');

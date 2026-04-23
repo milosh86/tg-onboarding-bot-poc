@@ -1,4 +1,8 @@
-export { daoCommand, daoSwitchCallback } from './dao.js';
+export {
+    daoCommand,
+    daoSwitchCallback,
+    notificationsToggleCallback,
+} from './dao.js';
 export { disconnectCommand } from './disconnect.js';
 export { onboardConversation } from './onboard.js';
 export { proposalsCommand } from './proposals.js';

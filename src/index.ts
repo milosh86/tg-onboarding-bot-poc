@@ -7,6 +7,7 @@ import pino from 'pino';
 import {
     AragonBackendClient,
     DrizzlePersistenceStore,
+    GrammyTelegramSender,
     InMemoryPersistenceStore,
     ViemBlockchainReader,
     WcSignClientManager,
@@ -15,6 +16,7 @@ import { createBot } from './bot.js';
 import { config } from './config.js';
 import { ViemTransactionBuilder } from './contracts';
 import { createDb } from './db';
+import { ProposalNotifier } from './notifications/proposalNotifier.js';
 import type { IServices, ISessionData } from './types.js';
 import { MemorySessionStorage } from 'grammy';
 import { RedisAdapter } from '@grammyjs/storage-redis';
@@ -76,6 +78,23 @@ const main = async (): Promise<void> => {
         { command: 'proposals', description: 'View active proposals' },
         { command: 'undelegate', description: 'Remove your voting power delegation' },
     ]);
+
+    const notifier = new ProposalNotifier(
+        aragon,
+        persistence,
+        new GrammyTelegramSender(bot.api),
+        logger.child({ module: 'notifier' }),
+        config.notifications.pollIntervalMs(),
+    );
+    notifier.start();
+
+    const shutdown = (signal: string) => {
+        logger.info({ signal }, 'Shutdown requested');
+        notifier.stop();
+        bot.stop().catch((err) => logger.error({ err }, 'bot.stop failed'));
+    };
+    process.once('SIGINT', () => shutdown('SIGINT'));
+    process.once('SIGTERM', () => shutdown('SIGTERM'));
 
     logger.info('Bot is starting polling...');
     bot.start({

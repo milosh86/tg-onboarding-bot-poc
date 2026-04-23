@@ -133,6 +133,15 @@ export interface IPersistenceStore {
     getUserDaos(tgUserId: number): Promise<IUserDao[]>;
     getUserDao(tgUserId: number, daoId: string): Promise<IUserDao | null>;
     removeUserDao(tgUserId: number, daoId: string): Promise<void>;
+    setNotificationsEnabled(
+        tgUserId: number,
+        daoId: string,
+        enabled: boolean,
+    ): Promise<void>;
+    getDaoIdsWithSubscribers(): Promise<string[]>;
+    getSubscribers(daoId: string): Promise<number[]>;
+    getSeenProposalIds(daoId: string): Promise<string[]>;
+    setSeenProposalIds(daoId: string, ids: string[]): Promise<void>;
     linkWallet(
         tgUserId: number,
         address: Hex,

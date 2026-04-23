@@ -35,5 +35,9 @@ export const config = {
     storage: {
         useInMemory: () => process.env['USE_IN_MEMORY'] === 'true',
     },
+    notifications: {
+        pollIntervalMs: () =>
+            Number(process.env['PROPOSAL_POLL_INTERVAL_MS'] ?? 6000),
+    },
     env: () => process.env['NODE_ENV'] ?? 'development',
 } as const;

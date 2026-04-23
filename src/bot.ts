@@ -9,6 +9,7 @@ import {
     daoCommand,
     daoSwitchCallback,
     disconnectCommand,
+    notificationsToggleCallback,
     onboardConversation,
     proposalsCommand,
     startCommand,
@@ -86,6 +87,7 @@ export const createBot = (
 
     // --- Callback query handlers ---
     bot.callbackQuery(/^d:/, daoSwitchCallback);
+    bot.callbackQuery(/^n:/, notificationsToggleCallback);
 
     // --- Error handler ---
     bot.catch((err) => {
