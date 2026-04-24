@@ -16,6 +16,7 @@ import { createBot } from './bot.js';
 import { config } from './config.js';
 import { ViemTransactionBuilder } from './contracts';
 import { createDb } from './db';
+import { createProposalDetailsCallback } from './notifications/proposalDetailsCallback.js';
 import { ProposalNotifier } from './notifications/proposalNotifier.js';
 import type { IServices, ISessionData } from './types.js';
 import { MemorySessionStorage } from 'grammy';
@@ -86,6 +87,7 @@ const main = async (): Promise<void> => {
         logger.child({ module: 'notifier' }),
         config.notifications.pollIntervalMs(),
     );
+    bot.callbackQuery(/^pd:/, createProposalDetailsCallback(notifier));
     notifier.start();
 
     const shutdown = (signal: string) => {

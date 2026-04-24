@@ -2,6 +2,7 @@
 // Tests for ProposalNotifier.
 // ============================================================================
 
+import type { InlineKeyboard } from 'grammy';
 import pino from 'pino';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { InMemoryPersistenceStore } from '../adapters/inMemoryPersistenceStore.js';
@@ -12,6 +13,15 @@ import type {
     ITelegramSender,
 } from '../ports/index.js';
 import { ProposalNotifier } from './proposalNotifier.js';
+
+type KeyboardButton = { text: string; callback_data?: string; url?: string };
+
+function flattenButtons(keyboard: InlineKeyboard | undefined): KeyboardButton[] {
+    if (!keyboard) return [];
+    const rows = (keyboard as unknown as { inline_keyboard: KeyboardButton[][] })
+        .inline_keyboard;
+    return rows.flat();
+}
 
 const silentLogger = pino({ level: 'silent' });
 
@@ -172,5 +182,78 @@ describe('ProposalNotifier', () => {
 
         expect(sendMessage).toHaveBeenCalledTimes(2);
         expect(sendMessage.mock.calls.map((c) => c[0]).sort()).toEqual([100, 200]);
+    });
+
+    it('includes summary in the message body and omits the details button when description is missing', async () => {
+        await persistence.addUserDao(100, DAO_A.id);
+        await persistence.setSeenProposalIds(DAO_A.id, ['p1']);
+
+        const proposal: IProposal = {
+            ...makeProposal('p2', 'Shiny new one'),
+            summary: 'Short context blurb.',
+        };
+        const { aragon, telegram, sendMessage } = makeMocks({
+            getProposals: vi.fn(async () => [proposal]),
+        });
+
+        const notifier = new ProposalNotifier(aragon, persistence, telegram, silentLogger, 1000);
+        await notifier.tick();
+
+        expect(sendMessage).toHaveBeenCalledTimes(1);
+        const [, text, keyboard] = sendMessage.mock.calls[0]!;
+        expect(text).toContain('Shiny new one');
+        expect(text).toContain('Short context blurb.');
+
+        const buttons = flattenButtons(keyboard as InlineKeyboard | undefined);
+        expect(buttons.some((b) => b.text === 'See details')).toBe(false);
+        expect(buttons.some((b) => b.text === 'Open proposal' && b.url)).toBe(true);
+    });
+
+    it('adds a See details button with a token callback when description is present', async () => {
+        await persistence.addUserDao(100, DAO_A.id);
+        await persistence.setSeenProposalIds(DAO_A.id, ['p1']);
+
+        const proposal: IProposal = {
+            ...makeProposal('p2'),
+            summary: 'sum',
+            description: 'Full proposal body — this can be arbitrarily long.',
+        };
+        const { aragon, telegram, sendMessage } = makeMocks({
+            getProposals: vi.fn(async () => [proposal]),
+        });
+
+        const notifier = new ProposalNotifier(aragon, persistence, telegram, silentLogger, 1000);
+        await notifier.tick();
+
+        const [, , keyboard] = sendMessage.mock.calls[0]!;
+        const buttons = flattenButtons(keyboard as InlineKeyboard | undefined);
+        const detailsButton = buttons.find((b) => b.text === 'See details');
+        expect(detailsButton).toBeDefined();
+        expect(detailsButton!.callback_data).toMatch(/^pd:[0-9a-f]+$/);
+        // callback_data must fit within Telegram's 64-byte limit
+        expect(detailsButton!.callback_data!.length).toBeLessThanOrEqual(64);
+
+        const token = detailsButton!.callback_data!.slice('pd:'.length);
+        expect(notifier.getDescription(token)).toBe(proposal.description);
+    });
+
+    it('treats whitespace-only description as absent', async () => {
+        await persistence.addUserDao(100, DAO_A.id);
+        await persistence.setSeenProposalIds(DAO_A.id, ['p1']);
+
+        const proposal: IProposal = {
+            ...makeProposal('p2'),
+            description: '   \n  ',
+        };
+        const { aragon, telegram, sendMessage } = makeMocks({
+            getProposals: vi.fn(async () => [proposal]),
+        });
+
+        const notifier = new ProposalNotifier(aragon, persistence, telegram, silentLogger, 1000);
+        await notifier.tick();
+
+        const [, , keyboard] = sendMessage.mock.calls[0]!;
+        const buttons = flattenButtons(keyboard as InlineKeyboard | undefined);
+        expect(buttons.some((b) => b.text === 'See details')).toBe(false);
     });
 });

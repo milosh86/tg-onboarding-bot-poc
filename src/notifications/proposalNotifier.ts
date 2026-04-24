@@ -3,6 +3,7 @@
 // DAO and DMs every subscriber with notifications enabled.
 // ============================================================================
 
+import { randomBytes } from 'node:crypto';
 import { InlineKeyboard } from 'grammy';
 import type { Logger } from 'pino';
 import type {
@@ -14,10 +15,15 @@ import type {
 
 const PROPOSAL_PAGE_LIMIT = 20;
 const SEEN_WINDOW = 200;
+const DESCRIPTION_CACHE_LIMIT = 500;
 
 export class ProposalNotifier {
     private timer: NodeJS.Timeout | null = null;
     private running = false;
+    // Telegram callback_data is limited to 64 bytes, so the full proposal
+    // description cannot ride on the button. We keep it in a bounded in-memory
+    // map and send a short token instead; the `pd:` callback looks it up.
+    private readonly descriptions = new Map<string, string>();
 
     constructor(
         private readonly aragon: IAragonClient,
@@ -41,6 +47,10 @@ export class ProposalNotifier {
             this.timer = null;
             this.logger.info('notifier: stopped');
         }
+    }
+
+    getDescription(token: string): string | undefined {
+        return this.descriptions.get(token);
     }
 
     async tick(): Promise<void> {
@@ -96,6 +106,41 @@ export class ProposalNotifier {
         await this.persistence.setSeenProposalIds(daoId, merged);
     }
 
+    private cacheDescription(description: string): string {
+        const token = randomBytes(6).toString('hex'); // 12 chars → fits in 64-byte callback_data
+        this.descriptions.set(token, description);
+        while (this.descriptions.size > DESCRIPTION_CACHE_LIMIT) {
+            const oldest = this.descriptions.keys().next().value;
+            if (oldest === undefined) break;
+            this.descriptions.delete(oldest);
+        }
+        return token;
+    }
+
+    private buildMessage(
+        daoName: string,
+        proposal: IProposal,
+    ): { text: string; keyboard: InlineKeyboard } {
+        const lines = [
+            `🗳 New proposal in *${daoName}*`,
+            '',
+            `*${proposal.title}*`,
+        ];
+        const summary = proposal.summary?.trim();
+        if (summary) {
+            lines.push('', summary);
+        }
+
+        const keyboard = new InlineKeyboard();
+        const description = proposal.description?.trim();
+        if (description) {
+            const token = this.cacheDescription(description);
+            keyboard.text('See details', `pd:${token}`).row();
+        }
+
+        return { text: lines.join('\n'), keyboard };
+    }
+
     private async broadcast(
         daoName: string,
         network: string,
@@ -103,9 +148,9 @@ export class ProposalNotifier {
         proposal: IProposal,
         tgUserIds: number[],
     ): Promise<void> {
-        const text = `🗳 New proposal in *${daoName}*\n\n*${proposal.title}*`;
+        const { text, keyboard } = this.buildMessage(daoName, proposal);
         const url = `https://app.aragon.org/dao/${network}/${daoAddress}/proposals`;
-        const keyboard = new InlineKeyboard().url('Open proposal', url);
+        keyboard.url('Open proposal', url);
 
         for (const tgUserId of tgUserIds) {
             try {

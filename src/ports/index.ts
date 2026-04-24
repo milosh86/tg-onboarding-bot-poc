@@ -46,6 +46,8 @@ export interface IDao {
 export interface IProposal {
     id: string;
     title: string;
+    summary?: string;
+    description?: string | null;
     startDate: number; // unix seconds
     endDate: number;   // unix seconds
     pluginAddress: string;
