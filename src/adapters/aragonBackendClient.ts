@@ -78,9 +78,16 @@ export class AragonBackendClient implements IAragonClient {
 
     async getProposals(
         daoId: string,
-        _params: IPaginationParams,
+        params: IPaginationParams = {},
     ): Promise<IProposal[]> {
-        const url = `${this.baseUrl}/v2/proposals?daoId=${encodeURIComponent(daoId)}`;
+        const {limit, page} = params;
+        const queryParams = new URLSearchParams();
+        if (limit && page) {
+            queryParams.set('pageSize', String(limit));
+            queryParams.set('page', String(page));
+        }
+
+        const url = `${this.baseUrl}/v2/proposals?daoId=${encodeURIComponent(daoId)}${queryParams.size > 0 ? '&' + queryParams.toString() : ''}`;
         const response = await fetch(url);
         if (!response.ok) {
             throw new Error(

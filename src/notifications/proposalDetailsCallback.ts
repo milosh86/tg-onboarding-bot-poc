@@ -10,6 +10,15 @@ import type { ProposalNotifier } from './proposalNotifier.js';
 const STALE_MESSAGE =
     'Details are no longer available — open the proposal to view it.';
 
+// <p> isn't supported by Telegram's HTML parser; everything else in our
+// descriptions (strong, i, a) is, so we just flatten paragraphs to blank lines.
+const paragraphsToNewlines = (html: string): string =>
+    html
+        .replace(/<p\b[^>]*>/gi, '')
+        .replace(/<\/p\s*>/gi, '\n\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+
 export const createProposalDetailsCallback =
     (notifier: ProposalNotifier) =>
     async (ctx: BotContext): Promise<void> => {
@@ -23,7 +32,9 @@ export const createProposalDetailsCallback =
         }
 
         await ctx.answerCallbackQuery();
-        await ctx.reply(description, {
+        await ctx.reply(paragraphsToNewlines(description), {
+            parse_mode: 'HTML',
+            link_preview_options: { is_disabled: true },
             reply_parameters: ctx.callbackQuery?.message
                 ? { message_id: ctx.callbackQuery.message.message_id }
                 : undefined,

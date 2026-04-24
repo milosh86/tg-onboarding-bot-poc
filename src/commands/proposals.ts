@@ -25,7 +25,7 @@ export const proposalsCommand = async (ctx: BotContext): Promise<void> => {
     const activeDaoId = ctx.session.activeDaoId!;
 
     try {
-        const proposals = await aragon.getProposals(activeDaoId, {});
+        const proposals = await aragon.getProposals(activeDaoId, {page: 1, limit: 5});
 
         if (proposals.length === 0) {
             await ctx.reply(`*[${dao.name}]* No active proposals found.`, {

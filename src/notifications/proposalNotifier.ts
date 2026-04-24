@@ -124,11 +124,11 @@ export class ProposalNotifier {
         const lines = [
             `🗳 New proposal in *${daoName}*`,
             '',
-            `*${proposal.title}*`,
+            `*Title: ${proposal.title}*`,
         ];
         const summary = proposal.summary?.trim();
         if (summary) {
-            lines.push('', summary);
+            lines.push('', `Summary: ${summary}`);
         }
 
         const keyboard = new InlineKeyboard();
